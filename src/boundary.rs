@@ -444,10 +444,19 @@ impl Boundary {
     /// );
     /// ```
     pub fn defaults_from(pattern: &str) -> Vec<Boundary> {
+        // An empty pattern contains no separators, so no boundaries apply.
+        // `split` early-returns an empty Vec for the empty string, which would
+        // otherwise be misread as "boundary present" below and select every
+        // default boundary.
+        if pattern.is_empty() {
+            return Vec::new();
+        }
         let mut boundaries = Vec::new();
         for boundary in Boundary::defaults() {
             let parts = split(&pattern, &[boundary]);
-            if parts.len() > 1 || parts.is_empty() || parts[0] != pattern {
+            // For a non-empty pattern, `split` always returns at least one part,
+            // so indexing `parts[0]` is safe here.
+            if parts.len() > 1 || parts[0] != pattern {
                 boundaries.push(boundary);
             }
         }
@@ -716,5 +725,13 @@ mod tests {
                 Boundary::Acronym,
             ]
         );
+    }
+
+    #[test]
+    fn empty_pattern_has_no_boundaries() {
+        // An empty pattern contains no separators, so no default boundaries
+        // should be selected. Previously this returned all nine defaults
+        // because `split("")` returns an empty Vec.
+        assert_eq!(Boundary::defaults_from(""), Vec::<Boundary>::new());
     }
 }
