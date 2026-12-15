@@ -177,28 +177,37 @@ impl Pattern {
                 .iter()
                 .map(|word| capital_word(word.as_ref()))
                 .collect(),
-            Camel => words
-                .iter()
-                .enumerate()
-                .map(|(i, word)| {
-                    if i == 0 {
-                        lowercase_word(word.as_ref())
-                    } else {
-                        capital_word(word.as_ref())
-                    }
-                })
-                .collect(),
-            Sentence => words
-                .iter()
-                .enumerate()
-                .map(|(i, word)| {
-                    if i == 0 {
-                        capital_word(word.as_ref())
-                    } else {
-                        lowercase_word(word.as_ref())
-                    }
-                })
-                .collect(),
+            Camel => {
+                // The docs promise the first *non-empty* word is
+                // lowercased; leading empty words (from a leading
+                // delimiter) must not consume that slot.
+                let first = words.iter().position(|word| !word.as_ref().is_empty());
+                words
+                    .iter()
+                    .enumerate()
+                    .map(|(i, word)| {
+                        if Some(i) == first {
+                            lowercase_word(word.as_ref())
+                        } else {
+                            capital_word(word.as_ref())
+                        }
+                    })
+                    .collect()
+            }
+            Sentence => {
+                let first = words.iter().position(|word| !word.as_ref().is_empty());
+                words
+                    .iter()
+                    .enumerate()
+                    .map(|(i, word)| {
+                        if Some(i) == first {
+                            capital_word(word.as_ref())
+                        } else {
+                            lowercase_word(word.as_ref())
+                        }
+                    })
+                    .collect()
+            }
             RemoveEmpty => words
                 .iter()
                 .filter(|word| !word.as_ref().is_empty())
@@ -238,6 +247,7 @@ impl core::hash::Hash for Pattern {
 #[cfg(test)]
 mod test {
     use crate::Case;
+    use crate::Casing;
     use crate::Converter;
     use alloc::vec;
 
@@ -248,6 +258,22 @@ mod test {
         for word_pattern in [lowercase_word, uppercase_word, capital_word] {
             assert_eq!(String::new(), word_pattern(""))
         }
+    }
+
+    #[test]
+    fn camel_and_sentence_skip_leading_empty_words() {
+        assert_eq!(
+            Pattern::Camel.mutate(&["", "Case", "CONVERSION"]),
+            vec!["", "case", "Conversion"]
+        );
+        assert_eq!(
+            Pattern::Sentence.mutate(&["", "Case", "CONVERSION"]),
+            vec!["", "Case", "conversion"]
+        );
+        // End to end: a leading delimiter must not capitalize the
+        // first word of camelCase output.
+        assert_eq!("_hello_world".to_case(Case::Camel), "helloWorld");
+        assert_eq!(" hello world".to_case(Case::Sentence), " Hello world");
     }
 
     #[test]

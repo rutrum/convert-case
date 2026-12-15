@@ -138,8 +138,9 @@
 //! assert_eq!(ccase!(ada, "trailing-dash-"), "Trailing_Dash_");
 //! assert_eq!(ccase!(train, "duplicate----hyphens"), "Duplicate----Hyphens");
 //!
-//! // not what you might expect!
-//! assert_eq!(ccase!(camel, "_empty__first_word"), "EmptyFirstWord");
+//! // The camel pattern lowercases the first non-empty word, so a
+//! // leading delimiter does not capitalize it:
+//! assert_eq!(ccase!(camel, "_empty__first_word"), "emptyFirstWord");
 //! ```
 //! To remove empty words before joining, you can call `remove_empty` from the
 //! `Casing` trait before finishing the conversion.
