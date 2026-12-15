@@ -9,12 +9,40 @@ fn uppercase_word(word: &str) -> String {
     word.to_uppercase()
 }
 
+/// Titlecase form of a single character.
+///
+/// `char::to_uppercase` is not titlecase: the Latin digraphs have a
+/// dedicated titlecase form (e.g. `ǆ` uppercases to `Ǆ` but titlecases
+/// to `ǅ`), and characters whose uppercase expands to several letters
+/// only capitalize the first of them (`ß` -> `Ss`, not `SS`; `ﬁ` ->
+/// `Fi`, not `FI`).
+fn titlecase_char(c: char) -> String {
+    match c {
+        '\u{01c4}' | '\u{01c5}' | '\u{01c6}' => "\u{01c5}".to_string(),
+        '\u{01c7}' | '\u{01c8}' | '\u{01c9}' => "\u{01c8}".to_string(),
+        '\u{01ca}' | '\u{01cb}' | '\u{01cc}' => "\u{01cb}".to_string(),
+        '\u{01f1}' | '\u{01f2}' | '\u{01f3}' => "\u{01f2}".to_string(),
+        _ => {
+            let mut upper = c.to_uppercase();
+            match upper.next() {
+                Some(first) => {
+                    let mut result = String::new();
+                    result.push(first);
+                    result.extend(upper.flat_map(|c| c.to_lowercase()));
+                    result
+                }
+                None => String::new(),
+            }
+        }
+    }
+}
+
 /// Applies capital pattern to a single word using graphemes.
 fn capital_word(word: &str) -> String {
     let mut chars = word.chars();
 
     if let Some(c) = chars.next() {
-        [c.to_uppercase().collect(), chars.as_str().to_lowercase()].concat()
+        [titlecase_char(c), chars.as_str().to_lowercase()].concat()
     } else {
         String::new()
     }
@@ -248,6 +276,26 @@ mod test {
         for word_pattern in [lowercase_word, uppercase_word, capital_word] {
             assert_eq!(String::new(), word_pattern(""))
         }
+    }
+
+    #[test]
+    fn capital_uses_titlecase_form() {
+        // Latin digraphs have a dedicated titlecase form.
+        assert_eq!(capital_word("\u{01c6}enana"), "\u{01c5}enana");
+        assert_eq!(capital_word("\u{01c4}enana"), "\u{01c5}enana");
+        assert_eq!(capital_word("\u{01c9}ubav"), "\u{01c8}ubav");
+        assert_eq!(capital_word("\u{01cc}enana"), "\u{01cb}enana");
+        assert_eq!(capital_word("\u{01f3}ungla"), "\u{01f2}ungla");
+        // Uppercase expansions only capitalize their first letter.
+        assert_eq!(capital_word("\u{00df}eta"), "Sseta");
+        assert_eq!(capital_word("\u{fb01}le"), "File");
+        assert_eq!(capital_word("\u{fb00}oo"), "Ffoo");
+        // Ordinary words are unchanged.
+        assert_eq!(capital_word("hELLO"), "Hello");
+        assert_eq!(
+            Pattern::Capital.mutate(&["\u{01c6}enana", "hello"]),
+            vec!["\u{01c5}enana", "Hello"]
+        );
     }
 
     #[test]
